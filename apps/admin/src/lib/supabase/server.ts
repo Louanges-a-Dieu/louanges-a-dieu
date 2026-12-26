@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
 import { supabaseConfig } from '../env';
+import { sessionCookie } from '../session-cookie';
 
 /** Client Supabase avec la session de l'éditeur (cookies), côté serveur uniquement. */
 export async function createClient() {
@@ -14,7 +15,9 @@ export async function createClient() {
       getAll: () => store.getAll(),
       setAll: (list) => {
         try {
-          for (const { name, value, options } of list) store.set(name, value, options);
+          for (const { name, value, options } of list) {
+            store.set(name, value, sessionCookie(options));
+          }
         } catch {
           // Appel depuis un composant serveur : le proxy rafraîchit la session.
         }

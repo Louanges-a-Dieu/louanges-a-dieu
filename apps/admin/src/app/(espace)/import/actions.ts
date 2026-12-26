@@ -33,6 +33,8 @@ const MAX_BYTES = 9 * 1024 * 1024;
  * simulation donne le diff de réimport sans rien écrire.
  */
 export async function importAction(_: ImportReport, form: FormData): Promise<ImportReport> {
+  // Accès vérifié avant de lire un fichier qui peut peser 9 Mo.
+  const { supabase } = await requireEditor();
   const text = String(form.get('draft') ?? '');
   const fileName = String(form.get('fileName') ?? '') || undefined;
   const dryRun = form.get('mode') !== 'import';
@@ -56,7 +58,6 @@ export async function importAction(_: ImportReport, form: FormData): Promise<Imp
     };
   }
 
-  const { supabase } = await requireEditor();
   const { data, error } = await supabase.rpc('import_catalog_draft', {
     p_draft: parsed.data,
     p_dry_run: dryRun,

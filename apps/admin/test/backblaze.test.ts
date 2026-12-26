@@ -7,7 +7,9 @@ import {
   b2Config,
   b2ErrorMessage,
   bucketName,
+  checkAudioFile,
   fileExists,
+  isAudioSignature,
   uploadTarget,
 } from '../src/lib/backblaze';
 
@@ -126,5 +128,53 @@ describe('dépôt sur Backblaze', () => {
         expect(StorageKey.safeParse(key).success).toBe(true);
       }
     }
+  });
+});
+
+describe('contrôle du fichier reçu', () => {
+  const bytes = (...b: number[]) => Uint8Array.from([...b, ...new Array(16 - b.length).fill(0)]);
+  const text = (t: string) => bytes(...Array.from(t, (c) => c.charCodeAt(0)));
+  const served = (body: Uint8Array<ArrayBuffer>, total: number, status = 206) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(body, { status, headers: { 'content-range': `bytes 0-15/${total}` } }),
+      ),
+    );
+
+  it('reconnaît MP3, M4A et AAC, refuse le reste', () => {
+    expect(isAudioSignature(text('ID3'))).toBe(true);
+    expect(isAudioSignature(bytes(0xff, 0xfb))).toBe(true);
+    expect(isAudioSignature(bytes(0xff, 0xf1))).toBe(true);
+    expect(isAudioSignature(text('\0\0\0 ftypM4A '))).toBe(true);
+    expect(isAudioSignature(text('<!DOCTYPE html>'))).toBe(false);
+    expect(isAudioSignature(text('MZ'))).toBe(false);
+    expect(isAudioSignature(new Uint8Array())).toBe(false);
+  });
+
+  it('page HTML renommée en .mp3 : refusée', async () => {
+    served(text('<script>alert('), 2000);
+    await expect(checkAudioFile('https://x/a.mp3')).resolves.toBe('not_audio');
+  });
+
+  it('taille réelle contrôlée, et non celle annoncée', async () => {
+    served(text('ID3'), 101 * 1024 * 1024);
+    await expect(checkAudioFile('https://x/a.mp3')).resolves.toBe('too_large');
+    served(text('ID3'), 5_000_000);
+    await expect(checkAudioFile('https://x/a.mp3')).resolves.toBe('ok');
+  });
+
+  it('absent, ou hébergeur injoignable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    await expect(checkAudioFile('https://x/a.mp3')).resolves.toBe('missing');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new Error('réseau'))),
+    );
+    await expect(checkAudioFile('https://x/a.mp3')).resolves.toBe('unknown');
   });
 });

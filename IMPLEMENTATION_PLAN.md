@@ -928,6 +928,7 @@ est accompagné d'un test de non-régression.
 
 | Date | Version | Changement |
 |---|---|---|
+| 2026-12-26 | 1.7 | Revue de sécurité : prise de contrôle de compte par mot de passe fermée (migration 0028), cookies de session durcis, contrôle réel des fichiers audio, paquets vulnérables mis à jour (`docs/architecture/security.md`). |
 | 2026-11-26 | 1.6 | 3.11 terminée : propositions des tableurs de relecture dans la file éditoriale (A-13), application contrôlée depuis l'écran « Corrections » (migration 0027). |
 | 2026-10-17 | 0.1 | Audit initial et plan (Phase 0). En attente de validation. |
 | 2026-10-18 | 0.8 | Phase 6 : compte sans mot de passe, suppression de compte, listes, synchronisation branchée ; test réel à deux appareils. |
