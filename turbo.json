@@ -3,7 +3,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "AUDIO_BASE_URL"]
     },
     "lint": {
       "dependsOn": ["^build"]

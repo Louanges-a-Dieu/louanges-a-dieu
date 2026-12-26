@@ -14,7 +14,13 @@ import {
   uploadKey,
 } from '@/lib/audio';
 import { requireEditor } from '@/lib/auth';
-import { b2Config, b2ErrorMessage, fileExists, uploadTarget } from '@/lib/backblaze';
+import {
+  b2Config,
+  b2ErrorMessage,
+  checkAudioFile,
+  fileExists,
+  uploadTarget,
+} from '@/lib/backblaze';
 import { back, errorMessage } from '@/lib/redirect';
 import { normalizeSectionText, themeSlug } from '@/lib/text';
 import { checkYoutubeVideo, youtubeId } from '@/lib/video';
@@ -418,9 +424,18 @@ export async function addAudioTrackAction(form: FormData) {
   const { supabase } = await requireEditor();
   // Chemin vérifié quand l'adresse publique est connue (erreur de frappe, majuscules).
   const url = audioUrl(storage_key);
-  if (url && (await fileExists(url)) === false) {
+  const check = url ? await checkAudioFile(url) : 'unknown';
+  if (check === 'missing') {
     back(page(hymnId), {
       erreur: `Fichier introuvable sur Backblaze : « ${storage_key} » (vérifier le chemin, majuscules comprises).`,
+    });
+  }
+  // Le navigateur envoie le fichier directement à Backblaze : son nom et sa
+  // taille annoncés ne prouvent rien, le serveur contrôle le fichier reçu.
+  if (check === 'too_large') back(page(hymnId), { erreur: 'Fichier trop lourd (100 Mo au plus).' });
+  if (check === 'not_audio') {
+    back(page(hymnId), {
+      erreur: 'Ce fichier n’est pas un enregistrement MP3, M4A ou AAC, malgré son nom.',
     });
   }
   await run(hymnId, 'Enregistrement ajouté.', () =>
@@ -456,6 +471,7 @@ export async function prepareAudioUploadAction(request: {
   file_name: string;
   size: number;
 }): Promise<UploadTicket> {
+  const { supabase } = await requireEditor();
   const parsed = UploadRequest.safeParse(request);
   if (!parsed.success) return { ok: false, error: 'Demande d’envoi invalide.' };
   const { hymn_id, media_type, file_name, size } = parsed.data;
@@ -465,7 +481,6 @@ export async function prepareAudioUploadAction(request: {
   const config = b2Config();
   if (!config) return { ok: false, error: 'Envoi direct non configuré (clé Backblaze absente).' };
 
-  const { supabase } = await requireEditor();
   const { data: hymn } = await supabase
     .from('hymns')
     .select('number_numeric, number_suffix')
@@ -609,6 +624,8 @@ const VideoForm = z.object({
  * lue dans l'application (intégration autorisée) ; son titre est conservé.
  */
 export async function addVideoAction(form: FormData) {
+  // Accès vérifié avant d'interroger YouTube.
+  const { supabase } = await requireEditor();
   const hymnId = String(form.get('hymn_id'));
   const parsed = VideoForm.safeParse(Object.fromEntries(form));
   if (!parsed.success) back(page(hymnId), { erreur: 'Vidéo invalide.' });
@@ -632,7 +649,6 @@ export async function addVideoAction(form: FormData) {
   if (check.status === 'not_found') {
     back(page(hymnId), { erreur: 'Vidéo introuvable sur YouTube : vérifier le lien.' });
   }
-  const { supabase } = await requireEditor();
   await run(
     hymnId,
     check.status === 'ok'

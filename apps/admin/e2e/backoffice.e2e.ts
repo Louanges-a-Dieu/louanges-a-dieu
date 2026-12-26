@@ -329,7 +329,8 @@ describe.skipIf(!ready)('parcours administrateur (navigateur réel)', () => {
     await click('Soumettre en relecture');
     await waitText('Statut modifié.');
     await click('Valider');
-    await waitText('Statut modifié.');
+    // Le message de l'étape précédente est encore affiché : attendre le statut.
+    await page.waitFor("document.querySelector('h1').parentElement.innerText.includes('Validé')");
     await go(`/publication?edition=${editionId}`);
     expect(await text()).toContain('1 modifié(s)');
     await click('Publier');

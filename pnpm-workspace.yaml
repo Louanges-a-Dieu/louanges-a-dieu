@@ -7,3 +7,9 @@ packages:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Versions corrigées de dépendances indirectes (avis de sécurité, 2026-12-26).
+# À retirer quand les paquets parents les demandent d'eux-mêmes.
+overrides:
+  vite: 8.3.8
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.8

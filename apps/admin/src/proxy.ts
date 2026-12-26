@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { b2Config } from './lib/backblaze';
 import { audioOrigin, supabaseConfig } from './lib/env';
+import { sessionCookie } from './lib/session-cookie';
 
 /** Pages accessibles sans session. */
 const PUBLIC_PATHS = ['/connexion', '/acces-refuse'];
@@ -46,7 +47,9 @@ export async function proxy(request: NextRequest) {
       setAll: (list) => {
         for (const { name, value } of list) request.cookies.set(name, value);
         response = NextResponse.next({ request: { headers: requestHeaders } });
-        for (const { name, value, options } of list) response.cookies.set(name, value, options);
+        for (const { name, value, options } of list) {
+          response.cookies.set(name, value, sessionCookie(options));
+        }
       },
     },
   });
@@ -70,13 +73,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  // Aucune exception fondée sur un en-tête (prefetch…) : le visiteur choisit
+  // ses en-têtes et sauterait ce contrôle.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

@@ -60,3 +60,18 @@ Toute autre alerte de sécurité doit être corrigée avant fusion.
 | Liens publics de programme | Jeton aléatoire, réponses indistinguables, `noindex`, `no-referrer`, `no-store` (tests 06, 08, test réel) |
 | Back-office | CSP à nonce, en-têtes, Zod, pas de redirection ouverte ; parcours complet sans violation de CSP |
 | Site public | CSP ajoutée lors de cette revue (voir `docs/deployment/web.md`) |
+
+## Revue de sécurité du 2026-12-26
+
+| Constat | Correction |
+|---|---|
+| Un tiers pouvait inscrire l'adresse d'une autre personne avec son propre mot de passe (API d'Auth), puis entrer dans le compte une fois l'adresse confirmée par sa titulaire | Migration 0028 : un mot de passe posé avant la confirmation est effacé par la confirmation ; mots de passe existants effacés (aucun écran n'en utilise). Test 16, et attaque rejouée contre l'API locale |
+| Cookies de session du back-office lisibles par JavaScript, sans `Secure`, valables 400 jours | `apps/admin/src/lib/session-cookie.ts` : `HttpOnly`, `Secure`, `SameSite=Lax`, 30 jours |
+| En-tête `prefetch` : le visiteur sautait `proxy.ts` (les pages et la base refusaient tout de même l'accès) | Exception retirée |
+| Fichier audio jugé sur son nom et la taille annoncée par le navigateur | Le serveur relit la taille réelle et les premiers octets avant de rattacher le fichier |
+| Import et ajout de vidéo : travail effectué avant le contrôle d'accès | Contrôle d'accès en premier |
+| Session de l'app copiée dans la sauvegarde Google (Android) | Préférences exclues de la sauvegarde ; favoris et listes toujours sauvegardés |
+| `cross-spawn`, `vite` (critiques), `fast-uri`, `semver`, `terser`, `minimatch` vulnérables | Mis à jour (`pnpm-workspace.yaml` pour les dépendances indirectes). Restent 3 alertes modérées de `glob` et `minimatch`, outils de compilation de Sentry, sans version compatible |
+
+Les réglages d'Auth de `supabase/config.toml` ne valent que pour la base locale : en
+production, ils se règlent dans le tableau de bord (`docs/deployment/auth-email.md`, étape 5).

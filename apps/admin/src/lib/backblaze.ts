@@ -1,3 +1,5 @@
+import { MAX_AUDIO_BYTES } from './audio';
+
 /**
  * Dépôt des enregistrements sur Backblaze B2 depuis le back-office (API
  * native v4). Le fichier ne passe pas par le serveur (limite de 4,5 Mo des
@@ -118,5 +120,51 @@ export async function fileExists(url: string): Promise<boolean | null> {
     return null;
   } catch {
     return null;
+  }
+}
+
+/** Les premiers octets sont-ils ceux d'un MP3, d'un M4A ou d'un AAC ? */
+export function isAudioSignature(head: Uint8Array): boolean {
+  const text = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  if (text(0, 3) === 'ID3' || text(0, 4) === 'ADIF' || text(4, 8) === 'ftyp') return true;
+  // Trame MPEG / ADTS : 11 bits de synchronisation à 1.
+  return head.length >= 2 && head[0] === 0xff && (head[1]! & 0xe0) === 0xe0;
+}
+
+/**
+ * Contrôle un fichier déposé à son adresse publique : présence, taille et vrai
+ * contenu (seuls les premiers octets sont lus). `unknown` si l'hébergeur ne
+ * répond pas : l'appelant ne bloque alors pas.
+ */
+export async function checkAudioFile(
+  url: string,
+): Promise<'ok' | 'missing' | 'too_large' | 'not_audio' | 'unknown'> {
+  try {
+    const res = await fetch(url, {
+      headers: { Range: 'bytes=0-15' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (res.status === 404) return 'missing';
+    // 416 : fichier vide.
+    if (res.status === 416) return 'not_audio';
+    if (!res.ok || !res.body) return 'unknown';
+    const total = Number(
+      res.status === 206
+        ? /\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1]
+        : (res.headers.get('content-length') ?? NaN),
+    );
+    const reader = res.body.getReader();
+    const head: number[] = [];
+    while (head.length < 16) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      head.push(...value.subarray(0, 16 - head.length));
+    }
+    await reader.cancel();
+    if (total > MAX_AUDIO_BYTES) return 'too_large';
+    return isAudioSignature(Uint8Array.from(head)) ? 'ok' : 'not_audio';
+  } catch {
+    return 'unknown';
   }
 }

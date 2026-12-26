@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 et avant. La session (jetons de connexion) est dans les
+     préférences : jamais copiée dans la sauvegarde Google. Favoris et listes
+     (base locale) restent sauvegardés. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>
